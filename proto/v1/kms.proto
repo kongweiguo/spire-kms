@@ -1,0 +1,149 @@
+syntax = "proto3";
+package spire.kms.v1;
+option go_package = "github.com/kongweiguo/spire-kms/proto/v1;kmsv1";
+
+// KeyManagementService for managing all the key pair's used by the spire server
+// including the key pair used for signing the agent token.
+service KeyManagementService {
+    // CreateTrustDomain creates a new trust domain with the given ID and trust 
+    // domain related information. If a trust domain with the given ID already exists,
+    // ALREADY_EXISTS is returned.
+    // Description:
+    //   The trust domain ID is used to identify the trust domain in the KMS.
+    //   All the key used by the trust domain will managed by KMS internally
+    rpc CreateTrustDomain(CreateTrustDomainRequest) returns (CreateTrustDomainResponse);
+
+    // GetKeyPair gets the key pair with the given TrustDomainID. If a key with the given
+    // TrustDomainID does not exist, NOT_FOUND is returned.
+    rpc GetKeyPair(GetKeyPairRequest) returns (GetKeyPairResponse);
+
+    // Gets all public key information
+    rpc GetPublicKeys(GetPublicKeysRequest) returns (GetPublicKeysResponse);
+
+    // Signs data with the private key identified by the given TrustDomainID. If a key
+    // with the given TrustDomainID does not exist, NOT_FOUND is returned.
+    rpc SignData(SignDataRequest) returns (SignDataResponse);
+}
+
+// CreateTrustDomainRequest is the request message for CreateTrustDomain.
+message CreateTrustDomainRequest {
+    // Required. The ID of the trust domain.
+    string trust_domain_id = 1;
+
+    // Required. The trust domain name.
+    string trust_domain_name = 2;
+}
+
+// CreateTrustDomainResponse is the response message for CreateTrustDomain.
+message CreateTrustDomainResponse {
+
+}
+
+message GetKeyPairRequest {
+    // Required. The ID of the trust domain.
+    string trust_domain_id = 1;
+}
+
+message GetKeyPairResponse {
+    // Required. The ID of the trust domain.
+    string trust_domain_id = 1;
+
+    // Required. The current key pair in use.
+    KeyPair current_key_pair = 2;
+
+    // Required. The next key pair.
+    KeyPair next_key_pair = 3;
+}
+
+message KeyPair {
+    // Required. The type of the key.
+    KeyType type = 1;
+
+    // Required. The private key data (PKCS8 encoded).
+    bytes private_key_pkcs8_data = 2;
+
+    // Required. The public key data (PKIX encoded).
+    bytes public_key_pkix_data = 3;
+}
+
+message PublicKey {
+    // Required. The KID of the key, sha1 of the public key raw data
+    string kid = 1;
+
+    // Required. The type of the key.
+    KeyType type = 2;
+
+    // Required. The public key data (PKIX encoded).
+    bytes pkix_data = 3;
+}
+
+message GetPublicKeysRequest {
+    // Required. The ID of the trust domain.
+    string trust_domain_id = 1;
+}
+
+message GetPublicKeysResponse {
+    // Required. The ID of the trust domain.
+    string trust_domain_id = 1;
+
+    // Required. The public keys managed by the KeyManager. May be empty.
+    repeated PublicKey public_keys = 2;
+}
+
+message SignDataRequest {
+    message PSSOptions {
+        // Required. The salt length.
+        int32 salt_length = 1;
+
+        // Required. The hash algorithm.
+        HashAlgorithm hash_algorithm = 2;
+    }
+
+    // Required. The ID of the trust domain.
+    string trust_domain_id = 1;
+
+    // Required. The data to sign.
+    bytes data = 2;
+
+    // Required. The signature options. The PSS options are only valid
+    // for RSA keys.
+    oneof signer_opts {
+        HashAlgorithm hash_algorithm = 3;
+        PSSOptions pss_options = 4;
+    }
+}
+
+message SignDataResponse {
+    // Required. The ID of the trust domain.
+    string trust_domain_id = 1;
+
+    // Required. The kid of the key used to sign the data.
+    string kid = 2;
+
+    // Required. The signature of the data.
+    bytes signature = 3;
+}
+
+enum KeyType {
+    UNSPECIFIED_KEY_TYPE = 0;
+    EC_P256 = 1;
+    EC_P384 = 2;
+    RSA_2048 = 3;
+    RSA_4096 = 4;
+}
+
+enum HashAlgorithm {
+    UNSPECIFIED_HASH_ALGORITHM = 0;
+    // These entries (and their values) line up with a subset of the go
+    // crypto.Hash constants.
+    SHA224 = 4;
+    SHA256 = 5;
+    SHA384 = 6;
+    SHA512 = 7;
+    SHA3_224 = 10;
+    SHA3_256 = 11;
+    SHA3_384 = 12;
+    SHA3_512 = 13;
+    SHA512_224 = 14;
+    SHA512_256 = 15;
+}
